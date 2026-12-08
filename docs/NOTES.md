@@ -36,3 +36,21 @@ the video. Entries are added as they happen; nothing here is hypothetical.
 - **Consequence:** to reach the 100+ images needed for the streams experiment,
   `fetch_data.py` adds 48 mosaics at 1920x1080, 12 at 3840x2160 and 4 at
   7680x4320, for 103 PNGs in `data/` (about 460 MB on disk).
+
+## Phase 3: GPU path (written on the Mac, not yet compiled)
+
+### CUDA code cannot be compiled or run on the development machine
+- **Problem:** the MacBook Air has no NVIDIA GPU and no CUDA toolkit, so
+  `canny_gpu.cu` is untested until the Colab run.
+- **Mitigation:** the per-pixel math lives in `canny.h` and is shared with
+  the CPU path, which is tested. The shared-memory blur's tile and halo
+  indexing (the easiest part to get wrong) was checked by emulating both
+  kernels block by block in plain C++ (load phase, then compute phase, as
+  around `__syncthreads()`): 126 combinations of image size (1x1 up to
+  257x129, including sizes that are not multiples of the block), block size
+  (1x1 up to 1024x1) and sigma (0.5, 1.4, 5.0) all matched the CPU separable
+  blur bit for bit.
+- **Review fixes before the first compile:** the halo start
+  `blockIdx.x * blockDim.x - radius` was computed in unsigned arithmetic
+  (it only worked by wrap-around), so it is now cast to `int` first; the
+  `extern __shared__` array moved from namespace scope into each kernel.
