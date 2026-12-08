@@ -1,0 +1,16 @@
+# Build output
+bin/
+build/
+
+# Input images (fetched by scripts/fetch_data.py)
+data/
+
+# Scratch output from run.sh (results/ itself is committed)
+out/
+proof_of_execution.zip
+
+# Python and OS clutter
+__pycache__/
+*.pyc
+.ipynb_checkpoints/
+.DS_Store
