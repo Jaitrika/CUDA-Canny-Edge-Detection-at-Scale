@@ -19,3 +19,20 @@ the video. Entries are added as they happen; nothing here is hypothetical.
   (an edge can need hundreds of passes). The CPU instead flood-fills from
   every strong pixel, which reaches the same fixed point in one pass. This
   keeps the CPU vs GPU comparison fair. The CPU reports `hysteresis_iters=0`.
+
+## Phase 2: data
+
+### The SIPI zip link is not a normal quoted link
+- **Problem:** a first search of the page for `href="...zip"` found nothing.
+- **Cause:** the page writes `<a href=misc.zip>` without quotes, as a
+  relative URL.
+- **Fix:** `fetch_data.py` matches quoted or unquoted `href` values and
+  resolves them against the page URL (`https://sipi.usc.edu/database/misc.zip`).
+
+### The "44 image" volume contains 39 images
+- **Observation:** the page says 44 images, but the zip has 39 TIFFs
+  (256x256, 512x512 and 1024x1024). SIPI withdrew five images (the page lists
+  them). The smallest inputs are therefore 256x256, not 512x512.
+- **Consequence:** to reach the 100+ images needed for the streams experiment,
+  `fetch_data.py` adds 48 mosaics at 1920x1080, 12 at 3840x2160 and 4 at
+  7680x4320, for 103 PNGs in `data/` (about 460 MB on disk).
