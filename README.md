@@ -5,7 +5,12 @@ images, from 256x256 up to 8K (7680x4320), on the CPU or on an NVIDIA GPU,
 and benchmarks every stage. Capstone project for *CUDA at Scale for the
 Enterprise*.
 
-> Before/after example: **TBD** (added after the GPU run).
+![Peppers (SIPI 4.2.07) and its edge map computed on a Tesla T4](results/images/before_after_sipi_4.2.07.png)
+
+**In one line:** on a Tesla T4, the GPU version is 6.5x to 23x faster per
+image than one CPU thread and its edge maps match the CPU's exactly, but 95%
+of its time at 8K goes into one stage: iterative hysteresis.
+[Full results below](#results).
 
 ## Purpose
 
@@ -53,15 +58,17 @@ difference.
 | Tool | Version |
 |---|---|
 | NVIDIA GPU + driver | Any CUDA-capable GPU; developed for a Colab **T4** (compute 7.5) |
-| CUDA Toolkit (`nvcc`) | 11.x or 12.x (exact Colab versions are recorded in `results/gpu_info.txt` after the run: TBD) |
-| C++ compiler | GCC 9+ or Clang 10+, C++17 |
+| CUDA Toolkit (`nvcc`) | 11.x or newer; tested with **CUDA 13.0** (nvcc V13.0.88, driver 580.82.07) |
+| C++ compiler | GCC 9+ or Clang 10+, C++17; tested with g++ 13.3.0 (Colab) and Apple clang 21 (CPU build) |
 | GNU make | any |
-| Python 3.8+ | Pillow and NumPy (data), Matplotlib (charts) |
+| Python 3.8+ | Pillow and NumPy (data), Matplotlib (charts); tested with Python 3.13.16 on Colab |
 | Optional | `cpplint`, `clang-format` for `make lint` / `make format` |
 
-The CPU-only build (`make cpu`) needs no CUDA. It was developed and tested on
-macOS (Apple clang 21, arm64). The GPU build was written there but can only
-be compiled and run on an NVIDIA machine (see [INSTALL](INSTALL)).
+The exact GPU and toolchain of the measured run are in
+[`results/gpu_info.txt`](results/gpu_info.txt). The CPU-only build
+(`make cpu`) needs no CUDA; it was developed and tested on macOS (Apple
+clang 21, arm64). The GPU build needs an NVIDIA machine (see
+[INSTALL](INSTALL)); Google Colab with a T4 works.
 
 ## Build
 
@@ -108,16 +115,26 @@ with a T4 runtime and run all cells.
 
 Unknown flags and bad values print a message and exit with code 2.
 
-Example log (format only, not a measurement):
+Excerpt from the real run ([`results/logs/a_gpu.log`](results/logs/a_gpu.log)):
 
 ```
-Device: <GPU name> (compute X.Y, N MiB)
-Params: backend=gpu blur=shared sigma=1.40 radius=5 low=50.0 high=100.0 streams=4 block=32x8 repeat=5
-Input: data (103 images, ... megapixels)
-[1/103] mosaic_1080p_00.png 1920x1080 total=... ms iters=...
+$ ./bin/canny --backend gpu --input data --output out/edges --verify --csv results/csv/a_gpu.csv
+Device: Tesla T4 (compute 7.5, 14912 MiB)
+Params: backend=gpu blur=shared sigma=1.40 radius=5 low=50.0 high=100.0 streams=1 block=32x8 repeat=5
+Input: data (103 images, 341.61 megapixels)
+[1/103] mosaic_1080p_00.png 1920x1080 total=6.877 ms iters=76 mismatch=0.0000%
 ...
-Summary: 103 images x 5 repeats = ... megapixels in ... ms wall (... megapixels/s); ...
+[61/103] mosaic_8k_00.png 7680x4320 total=380.006 ms iters=559 mismatch=0.0000%
+[62/103] mosaic_8k_01.png 7680x4320 total=118.593 ms iters=157 mismatch=0.0000%
+...
+[103/103] sipi_ruler.512.png 512x512 total=0.221 ms iters=3 mismatch=0.0000%
+Summary: 103 images x 5 repeats = 1708.03 megapixels in 13766.7 ms wall (124.1 megapixels/s); sum of per-image medians 2472.7 ms
+Verify: max mismatch vs CPU 0.0000% of pixels
 ```
+
+Since that run, `--verify` also prints the exact number of differing pixels,
+e.g. `mismatch=0.0000% (0 px)`, because a percentage with four decimals
+cannot show a handful of pixels in a large image.
 
 ## How the GPU is used
 
@@ -174,14 +191,173 @@ Throughput CSV: `streams,images,megapixels,wall_ms,mpix_per_s`.
 
 ## Results
 
-**TBD.** This section is filled in from the CSVs in `results/` after the run
-on Colab: GPU vs CPU time by image size, per-stage breakdown, blur variants,
-throughput vs streams and block size, CPU/GPU mismatch, and charts from
-`results/charts/`.
+One run of `run.sh` on Google Colab, **Tesla T4** (compute 7.5, 15 GB),
+CUDA 13.0, g++ 13.3.0 with `-O3`. Input: all **103 images** in `data/`
+(39 SIPI images of 256x256 to 1024x1024, 48 at 1920x1080, 12 at 3840x2160,
+4 at 7680x4320; 341.6 megapixels), each processed 5 times. Times are the
+median of the 5 repetitions; per-size values are the median over the images
+of that size. Everything below comes from the files in
+[`results/`](results/): logs in `results/logs/`, raw CSVs and summary tables
+in `results/csv/`, charts in `results/charts/`, edge-map previews of all 103
+images in `results/images/` and stage images in `results/stages/`.
+
+**Run-to-run noise.** The default configuration (shared blur, 32x8 blocks,
+1 stream) was measured four times, once in each experiment. The sum of
+per-image times ranged from 2472.7 to 2574.2 ms, a 4.1% spread, so
+differences smaller than about 4% below are not meaningful.
+
+### Correctness
+
+`--verify` ran the CPU version on all 103 images and compared edge maps
+([`a_gpu.log`](results/logs/a_gpu.log)): every image reports
+`mismatch=0.0000%`. For the 39 SIPI images (at most 1024x1024) that means
+exactly zero differing pixels; for the larger mosaics the four-decimal
+percentage could hide a few pixels. As an extra check, the CPU build on a
+Mac (arm64) was run over the same inputs and its previews compared with the
+T4 previews in `results/images/`: all 103 are byte-identical (the 39 SIPI
+ones at full resolution, the mosaics after downscaling). `--verify` now also
+prints the exact pixel count.
+
+### 1. GPU vs single-threaded CPU
+
+![CPU vs GPU time by image size](results/charts/time_vs_size.png)
+
+| Size | Images | CPU (ms) | GPU (ms) | Speedup | Hysteresis passes (median) |
+|---|---:|---:|---:|---:|---:|
+| 256x256 | 14 | 4.15 | 0.62 | 6.7x | 34 |
+| 512x512 | 22 | 25.75 | 1.44 | 17.9x | 56 |
+| 1024x1024 | 3 | 74.95 | 3.22 | 23.3x | 84 |
+| 1920x1080 | 48 | 135.07 | 7.37 | 18.3x | 121 |
+| 3840x2160 | 12 | 555.59 | 68.91 | 8.1x | 364 |
+| 7680x4320 | 4 | 2216.20 | 341.47 | 6.5x | 498 |
+
+GPU times include the host-to-device and device-to-host copies. Over the
+whole folder, the GPU took 2472.7 ms (sum of per-image medians) against
+24037.7 ms on the CPU, **9.7x**; batch throughput was 124.1 against 13.1
+megapixels/s.
+
+The speedup rises to 23x at 1024x1024 and then *falls* for larger images.
+The reason is hysteresis, not the parallel stages:
+
+### 2. Where the time goes
+
+![Share of GPU time per stage](results/charts/stage_breakdown.png)
+
+Median per-stage times at 7680x4320:
+
+| Stage | CPU (ms) | GPU (ms) | GPU speedup |
+|---|---:|---:|---:|
+| Grayscale | 97.97 | 0.68 | 145x |
+| Gaussian blur (separable / shared) | 1235.48 | 2.95 | 419x |
+| Sobel | 430.98 | 1.11 | 389x |
+| Non-maximum suppression | 313.83 | 1.52 | 207x |
+| Threshold + hysteresis | 129.03 | 324.57 | **0.4x** (GPU slower) |
+| Transfers (H2D + D2H) | n/a | 10.63 | |
+
+The four parallel stages together are about 330x faster on the GPU
+(6.25 ms against 2078 ms). Hysteresis is the opposite: the GPU needs one
+kernel launch and one host synchronization per pass, and an 8K image needed
+a median of 498 passes at about 0.65 ms each, so hysteresis is **95% of GPU
+time at 8K** (324.6 of 341.5 ms) and is 2.5x slower than the CPU's one-pass
+flood fill. GPU time follows the pass count more than the image size: the
+four 8K mosaics took 118.6, 302.9, 380.0 and 388.9 ms with 157, 440, 559 and
+555 passes.
+
+### 3. Blur variants
+
+![Blur variants](results/charts/blur_variants.png)
+
+| Size | Naive 2D (ms) | Separable (ms) | Shared memory (ms) |
+|---|---:|---:|---:|
+| 256x256 | 0.024 | 0.010 | 0.010 |
+| 512x512 | 0.072 | 0.023 | 0.023 |
+| 1024x1024 | 0.264 | 0.095 | 0.099 |
+| 1920x1080 | 0.522 | 0.194 | 0.191 |
+| 3840x2160 | 2.102 | 0.732 | 0.751 |
+| 7680x4320 | 8.522 | 2.937 | 3.003 |
+
+Making the filter separable (121 to 22 reads per pixel at sigma 1.4) made
+the blur **2.9x faster** at 8K. Shared memory gave **no measurable gain** on
+top of that (90.21, 31.46 and 31.65 ms summed over all images). The likely
+reason is that the separable kernels' neighboring reads are already served
+well by the T4's L1/L2 caches, so explicit tiling only adds the halo loads
+and a `__syncthreads()`; this was not profiled. Either way the blur is only
+about 1% of total GPU time over all images (31.65 of 2514.0 ms with shared
+memory), so the choice barely changes end-to-end time.
+
+### 4. Streams
+
+![Throughput vs streams](results/charts/throughput_streams.png)
+
+| Streams | Wall time (ms) | Throughput (megapixels/s) | vs 1 stream |
+|---:|---:|---:|---:|
+| 1 | 13928.1 | 122.6 | |
+| 2 | 12294.0 | 138.9 | +13.3% |
+| 4 | 12737.6 | 134.1 | +9.3% |
+| 8 | 12656.0 | 135.0 | +10.1% |
+
+Two streams raised throughput by 13%; more streams did not help further.
+A plausible explanation is that a second stream fills the gaps while the
+other worker's host thread waits on its hysteresis flag, and after that the
+GPU is busy enough that extra streams only add contention; this was not
+profiled. (With more than one stream, per-image times in the CSV are wall
+clock and include waiting for the other workers, so only throughput is
+comparable here.)
+
+### 5. Thread block size
+
+![Block size](results/charts/block_size.png)
+
+| Block | Sum of per-image times (ms) | Hysteresis passes (all images) | 8K time per pass (ms) |
+|---|---:|---:|---:|
+| 8x8 | 2511.4 | 15285 | 0.680 |
+| 16x16 | 2655.5 | 15321 | 0.711 |
+| 32x8 (default) | 2574.2 | 14890 | 0.700 |
+| 32x16 | 2955.5 | 15114 | 0.795 |
+| 32x32 | 3309.3 | 15149 | 0.892 |
+
+8x8, 32x8 and 16x16 are within run-to-run noise of each other. 32x16 and
+32x32 are clearly slower (+15% and +29% against 32x8). The number of
+hysteresis passes is about the same for every block size, and the other
+stages together take 179 to 193 ms for every block, so the difference comes
+from each hysteresis pass being slower with large blocks. Why was not
+profiled.
+
+### Stage images
+
+Every stage for one image (512x512 and 4K versions in
+[`results/stages/`](results/stages/)): gray, blur, gradient magnitude,
+non-maximum suppression, double threshold (gray = weak, white = strong) and
+final edges.
+
+| | | |
+|---|---|---|
+| ![gray](results/stages/sipi_4.2.07_1_gray.png) | ![blur](results/stages/sipi_4.2.07_2_blur.png) | ![gradient](results/stages/sipi_4.2.07_3_gradient.png) |
+| ![nms](results/stages/sipi_4.2.07_4_nms.png) | ![threshold](results/stages/sipi_4.2.07_5_threshold.png) | ![edges](results/stages/sipi_4.2.07_6_edges.png) |
+
+A 4K mosaic and its edges:
+
+![4K before/after](results/images/before_after_mosaic_4k_00.png)
 
 ## Lessons learned
 
-Real problems and fixes are logged in [`docs/NOTES.md`](docs/NOTES.md).
+- **The iterative stage decides the speedup.** Grayscale, blur, Sobel and
+  non-maximum suppression are 145x to 419x faster on the GPU at 8K, but hysteresis needs hundreds of
+  launch-and-synchronize passes on large images and ends up slower than a
+  simple CPU flood fill. Propagating inside each tile in shared memory before
+  returning to the host should cut the pass count.
+- **Classic optimizations need measuring.** Separable filtering gave a clear
+  2.9x; shared-memory tiling gave nothing measurable on this GPU.
+- **Exact CPU/GPU agreement is achievable** when both sides share the
+  per-pixel code and fused multiply-add is turned off on both
+  (`-ffp-contract=off`, `--fmad=false`).
+- **Developing CUDA without a GPU** worked by keeping the GPU code small,
+  sharing the math with the tested CPU path and emulating the shared-memory
+  indexing on the CPU; the first Colab build compiled and ran without
+  changes.
+
+The full log of problems and fixes is in [`docs/NOTES.md`](docs/NOTES.md),
+and a short description is in [`docs/DESCRIPTION.md`](docs/DESCRIPTION.md).
 
 ## Repository layout
 

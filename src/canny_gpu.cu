@@ -220,11 +220,9 @@ std::string GpuName() {
   }
   cudaDeviceProp prop;
   CUDA_CHECK(cudaGetDeviceProperties(&prop, 0));
-  char buffer[256];
-  std::snprintf(buffer, sizeof(buffer), "%s (compute %d.%d, %zu MiB)",
-                prop.name, prop.major, prop.minor,
-                prop.totalGlobalMem / (1024 * 1024));
-  return buffer;
+  return std::string(prop.name) + " (compute " + std::to_string(prop.major) +
+         "." + std::to_string(prop.minor) + ", " +
+         std::to_string(prop.totalGlobalMem / (1024 * 1024)) + " MiB)";
 }
 
 void UploadGaussianWeights(const std::vector<float>& weights) {

@@ -81,3 +81,42 @@ the video. Entries are added as they happen; nothing here is hypothetical.
   stage-breakdown legend listed stages in the reverse order of the stack.
 - **Portability:** `run.sh` first used `stat -c` (GNU only) for the zip size
   and `ls | head` (can trip `pipefail`); replaced by `wc -c` and a bash glob.
+
+## Phase 6: results from the Colab T4 run
+
+### First GPU build and run
+- The first `make all` on Colab (CUDA 13.0, g++ 13.3.0) compiled and the
+  whole `run.sh` completed without code changes. The only output was a g++
+  `-Wformat-truncation` warning for the `snprintf` into a 256-byte buffer in
+  `GpuName`. It was harmless but noisy; `GpuName` now builds the string with
+  `std::string` instead.
+
+### Verification printed too few digits to prove zero
+- **Problem:** `--verify` reported `mismatch=0.0000%` for all 103 images, but
+  with four decimals one differing pixel in a 1080p image (0.000048%) would
+  also print as 0.0000%. Only for images of at most 2 megapixels does the
+  printout prove exactly zero.
+- **Check:** the Mac CPU build was run over the same 103 inputs and its
+  previews made with the same script; all 103 were byte-identical to the T4
+  previews (the 39 SIPI ones at full resolution).
+- **Fix:** `--verify` now also prints the exact count of differing pixels
+  per image and in total. The committed logs predate this change.
+
+### Hysteresis dominates GPU time
+- At 8K, hysteresis needed a median of 498 passes (about 0.65 ms each,
+  including the flag copy and stream synchronization) and was 95% of GPU
+  time; it was 2.5x slower than the CPU flood fill. Images of the same size
+  took very different times depending on their pass count (8K: 118.6 ms at
+  157 passes, 388.9 ms at 555 passes). This is why the speedup falls from 23x
+  at 1024x1024 to 6.5x at 8K.
+
+### Shared memory gave no gain for the blur
+- Separable vs naive: 2.9x faster at 8K. Shared vs separable: within noise
+  (31.65 vs 31.46 ms summed over all images). Likely cause: the T4's caches
+  already serve the separable kernels' neighbor reads; not profiled.
+
+### Run-to-run noise is about 4%
+- The default configuration ran once in each of the four experiments; the
+  sum of per-image times varied from 2472.7 to 2574.2 ms (4.1%). Block sizes
+  8x8, 16x16 and 32x8 are within that noise; 32x16 and 32x32 are clearly
+  slower, with the same number of hysteresis passes but slower passes.

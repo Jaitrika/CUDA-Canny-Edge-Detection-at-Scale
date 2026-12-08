@@ -33,6 +33,7 @@ struct ImageResult {
   std::vector<Timings> runs;   // One entry per timed repetition.
   std::vector<uint8_t> edges;  // Edge map from the last repetition.
   double mismatch_pct = -1.0;  // Set only with --verify.
+  size_t mismatch_pixels = 0;  // Exact count behind mismatch_pct.
 };
 
 // Median of the values >= 0, or -1 if there are none.
@@ -113,13 +114,14 @@ std::string BlurLabel(Backend backend, BlurMode mode) {
   return BlurModeName(mode);
 }
 
-// Percentage of pixels that differ between two edge maps.
-double MismatchPct(const std::vector<uint8_t>& a,
-                   const std::vector<uint8_t>& b) {
-  if (a.size() != b.size() || a.empty()) return 100.0;
+// Number of pixels that differ between two edge maps. Maps of different
+// sizes count as entirely different.
+size_t CountMismatches(const std::vector<uint8_t>& a,
+                       const std::vector<uint8_t>& b) {
+  if (a.size() != b.size()) return std::max(a.size(), b.size());
   size_t diff = 0;
   for (size_t i = 0; i < a.size(); ++i) diff += a[i] != b[i];
-  return 100.0 * static_cast<double>(diff) / static_cast<double>(a.size());
+  return diff;
 }
 
 // Runs the program. Returns the process exit code.
@@ -247,7 +249,10 @@ int Run(int argc, char** argv) {
       std::vector<uint8_t> reference;
       Timings unused;
       RunCannyCpu(images[i], params, &reference, &unused, nullptr);
-      results[i].mismatch_pct = MismatchPct(results[i].edges, reference);
+      const size_t diff = CountMismatches(results[i].edges, reference);
+      results[i].mismatch_pixels = diff;
+      results[i].mismatch_pct = 100.0 * static_cast<double>(diff) /
+                                static_cast<double>(reference.size());
     }
   } else if (opt.verify) {
     std::printf("Note: --verify compares GPU with CPU; skipped for cpu.\n");
@@ -265,17 +270,20 @@ int Run(int argc, char** argv) {
     return 1;
   }
   double max_mismatch = 0.0;
+  size_t total_mismatch_pixels = 0;
   double sum_median_ms = 0.0;
   for (size_t i = 0; i < images.size(); ++i) {
     const Image& image = images[i];
     const Timings m = MedianTimings(results[i].runs);
     sum_median_ms += m.total_ms;
     max_mismatch = std::max(max_mismatch, results[i].mismatch_pct);
+    total_mismatch_pixels += results[i].mismatch_pixels;
     std::printf("[%zu/%zu] %s %dx%d total=%.3f ms iters=%d", i + 1,
                 images.size(), image.name.c_str(), image.width, image.height,
                 m.total_ms, m.hysteresis_iters);
     if (results[i].mismatch_pct >= 0.0) {
-      std::printf(" mismatch=%.4f%%", results[i].mismatch_pct);
+      std::printf(" mismatch=%.4f%% (%zu px)", results[i].mismatch_pct,
+                  results[i].mismatch_pixels);
     }
     std::printf("\n");
     if (csv.is_open()) {
@@ -298,7 +306,10 @@ int Run(int argc, char** argv) {
       images.size(), opt.repeat, processed_mpix, wall_ms, mpix_per_s,
       sum_median_ms);
   if (opt.verify && gpu) {
-    std::printf("Verify: max mismatch vs CPU %.4f%% of pixels\n", max_mismatch);
+    std::printf(
+        "Verify: max mismatch vs CPU %.4f%% of pixels; %zu differing pixels "
+        "over all images\n",
+        max_mismatch, total_mismatch_pixels);
   }
   if (!opt.csv.empty()) {
     std::ofstream tcsv;
