@@ -1,0 +1,17 @@
+$ make all
+nvcc -std=c++17 -O3 -arch=sm_75 --fmad=false -I. -Ilib -Xcompiler -Wall,-ffp-contract=off -x c++ -c src/main.cc -o build/gpu/main.o
+nvcc -std=c++17 -O3 -arch=sm_75 --fmad=false -I. -Ilib -Xcompiler -Wall,-ffp-contract=off -x c++ -c src/cli.cc -o build/gpu/cli.o
+nvcc -std=c++17 -O3 -arch=sm_75 --fmad=false -I. -Ilib -Xcompiler -Wall,-ffp-contract=off -x c++ -c src/image_io.cc -o build/gpu/image_io.o
+nvcc -std=c++17 -O3 -arch=sm_75 --fmad=false -I. -Ilib -Xcompiler -Wall,-ffp-contract=off -x c++ -c src/canny_cpu.cc -o build/gpu/canny_cpu.o
+nvcc -std=c++17 -O3 -arch=sm_75 --fmad=false -I. -Ilib -Xcompiler -Wall,-ffp-contract=off -c src/canny_gpu.cu -o build/gpu/canny_gpu.o
+src/canny_gpu.cu: In function ‘std::string canny::GpuName()’:
+src/canny_gpu.cu:224:38: warning: ‘ (compute ’ directive output may be truncated writing 10 bytes into a region of size between 1 and 256 [-Wformat-truncation=]
+  224 |   std::snprintf(buffer, sizeof(buffer), "%s (compute %d.%d, %zu MiB)",
+      |                                      ^~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+src/canny_gpu.cu:224:38: note: directive argument in the range [0, 17592186044415]
+In function ‘int snprintf(char*, size_t, const char*, ...)’,
+    inlined from ‘std::string canny::GpuName()’ at src/canny_gpu.cu:224:14:
+/usr/include/x86_64-linux-gnu/bits/stdio2.h:54:32: note: ‘__builtin___snprintf_chk’ output between 22 and 310 bytes into a destination of size 256
+   54 |   return __builtin___snprintf_chk (__s, __n, __USE_FORTIFY_LEVEL - 1,
+      |        ~~~~~~~~~~~~~~~~~~~~~~~~^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~                                                  
+nvcc -arch=sm_75 -o bin/canny build/gpu/main.o build/gpu/cli.o build/gpu/image_io.o build/gpu/canny_cpu.o build/gpu/canny_gpu.o -lpthread

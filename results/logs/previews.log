@@ -1,0 +1,6 @@
+$ python3 scripts/make_previews.py --edges out/edges --inputs data --stages out/stages --dst results
+[previews] 103 edge map previews in results/images
+[previews] wrote results/images/before_after_sipi_4.2.07.png
+[previews] wrote results/images/before_after_mosaic_4k_00.png
+[previews] wrote results/images/before_after_mosaic_8k_00.png
+[previews] 14 stage previews in results/stages

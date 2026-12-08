@@ -1,0 +1,8 @@
+$ python3 scripts/fetch_data.py
+[fetch_data] downloading https://sipi.usc.edu/database/misc.zip
+[fetch_data] got 39 SIPI images
+[fetch_data] wrote 39 base images (1024x1024, 256x256, 512x512)
+[fetch_data] wrote 48 mosaics at 1920x1080
+[fetch_data] wrote 12 mosaics at 3840x2160
+[fetch_data] wrote 4 mosaics at 7680x4320
+[fetch_data] done: 103 PNGs in data (source: sipi)

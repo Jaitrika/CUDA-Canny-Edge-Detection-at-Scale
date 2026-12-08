@@ -1,0 +1,11 @@
+$ python3 scripts/plot_results.py --csv-dir results/csv --out results/charts
+[plot] wrote results/csv/summary_size.csv
+[plot] wrote results/charts/time_vs_size.png
+[plot] wrote results/csv/summary_stages.csv
+[plot] wrote results/charts/stage_breakdown.png
+[plot] wrote results/csv/summary_blur.csv
+[plot] wrote results/charts/blur_variants.png
+[plot] wrote results/csv/summary_streams.csv
+[plot] wrote results/charts/throughput_streams.png
+[plot] wrote results/csv/summary_block.csv
+[plot] wrote results/charts/block_size.png
