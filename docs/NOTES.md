@@ -68,3 +68,16 @@ the video. Entries are added as they happen; nothing here is hypothetical.
   `std::min` from device code. After `clang-format --style=Google` (23.1.5)
   and these fixes, `make lint` reports 0 errors, and the CPU edge maps are
   byte-identical to the ones from before the reformat.
+
+## Phase 5: run script, charts, notebook (prepared on the Mac)
+
+### Testing the chart and preview scripts without a GPU
+- The plotting and preview scripts were exercised in a scratch folder with
+  CSVs from the CPU binary standing in for the GPU files (those test numbers
+  were thrown away; nothing in `results/` comes from them).
+- **Found and fixed:** on the time-vs-size chart, labels at the line ends
+  collided when the lines were close (the legend already names them, so they
+  were removed) and the 1024x1024 / 1080p tick labels overlapped; the
+  stage-breakdown legend listed stages in the reverse order of the stack.
+- **Portability:** `run.sh` first used `stat -c` (GNU only) for the zip size
+  and `ls | head` (can trip `pipefail`); replaced by `wc -c` and a bash glob.
