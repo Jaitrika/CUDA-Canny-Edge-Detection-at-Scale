@@ -14,7 +14,7 @@
 #include <string>
 #include <vector>
 
-#include "canny.h"
+#include "src/canny.h"
 
 namespace canny {
 

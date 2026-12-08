@@ -15,8 +15,8 @@ ARCH     ?= sm_75
 
 # -ffp-contract=off and --fmad=false stop the compilers from fusing a*b+c
 # into one FMA instruction, so CPU and GPU round the same way.
-CXXFLAGS  := -std=c++17 -O3 -Wall -Wextra -ffp-contract=off -Isrc -Ilib
-NVCCFLAGS := -std=c++17 -O3 -arch=$(ARCH) --fmad=false -Isrc -Ilib \
+CXXFLAGS  := -std=c++17 -O3 -Wall -Wextra -ffp-contract=off -I. -Ilib
+NVCCFLAGS := -std=c++17 -O3 -arch=$(ARCH) --fmad=false -I. -Ilib \
              -Xcompiler -Wall,-ffp-contract=off
 LDLIBS    := -lpthread
 

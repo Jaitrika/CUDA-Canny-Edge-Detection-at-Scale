@@ -1,0 +1,56 @@
+Installing and running CUDA Canny Edge Detection at Scale
+==========================================================
+
+A. Google Colab (recommended, no local GPU needed)
+--------------------------------------------------
+
+1. Open notebooks/colab_run.ipynb in Colab
+   (File > Open notebook > GitHub, paste the repository URL).
+2. Runtime > Change runtime type > Hardware accelerator: T4 GPU > Save.
+3. Runtime > Run all. The notebook:
+     - prints nvidia-smi,
+     - clones the repository and runs `bash run.sh`, which builds with nvcc,
+       downloads the data, runs every experiment and makes the charts,
+     - downloads proof_of_execution.zip to your computer.
+   A full run takes a while (the CPU baseline over all 103 images is the
+   slowest part). If the session disconnects, rerun the cells; the data
+   download is skipped when data/ already exists.
+
+Colab already has nvcc, g++, make, Python, Pillow, NumPy and Matplotlib.
+
+B. Linux with an NVIDIA GPU
+---------------------------
+
+1. Install the NVIDIA driver and the CUDA Toolkit (11.x or 12.x) from
+   https://developer.nvidia.com/cuda-downloads, then check:
+       nvidia-smi
+       nvcc --version
+   If nvcc is not found, add it to PATH, e.g.
+       export PATH=/usr/local/cuda/bin:$PATH
+2. Install the build tools and Python packages, e.g. on Ubuntu:
+       sudo apt-get install build-essential git python3 python3-pip
+       pip3 install pillow numpy matplotlib
+3. Clone and build. ARCH defaults to sm_75 (T4); set it for your GPU,
+   e.g. sm_80 (A100), sm_86 (RTX 30xx), sm_89 (RTX 40xx):
+       git clone https://github.com/Jaitrika/CUDA-Canny-Edge-Detection-at-Scale.git
+       cd CUDA-Canny-Edge-Detection-at-Scale
+       make ARCH=sm_75
+4. Get the data and run:
+       python3 scripts/fetch_data.py
+       ./bin/canny --input data --output results/images --verify
+   Or run every experiment at once:
+       bash run.sh
+
+C. CPU-only build (any OS with a C++17 compiler, e.g. macOS)
+-------------------------------------------------------------
+
+       make cpu
+       python3 scripts/fetch_data.py
+       ./bin/canny_cpu --backend cpu --input data --output results/images
+
+D. Style checks (optional)
+--------------------------
+
+       pip install cpplint clang-format
+       make lint
+       make format

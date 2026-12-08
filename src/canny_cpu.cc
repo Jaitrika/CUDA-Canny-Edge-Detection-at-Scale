@@ -1,6 +1,6 @@
 // Copyright 2026 Jaitrika
 
-#include "canny_cpu.h"
+#include "src/canny_cpu.h"
 
 #include <chrono>  // NOLINT(build/c++11)
 #include <cstdint>

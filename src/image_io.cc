@@ -1,6 +1,6 @@
 // Copyright 2026 Jaitrika
 
-#include "image_io.h"
+#include "src/image_io.h"
 
 #include <algorithm>
 #include <cctype>
@@ -96,8 +96,8 @@ std::vector<uint8_t> ToViewable(const std::vector<float>& values) {
 std::vector<uint8_t> StatesToViewable(const std::vector<uint8_t>& states) {
   std::vector<uint8_t> out(states.size());
   for (size_t i = 0; i < states.size(); ++i) {
-    out[i] = states[i] == kStateStrong ? 255 : (states[i] == kStateWeak ? 128
-                                                                       : 0);
+    out[i] =
+        states[i] == kStateStrong ? 255 : (states[i] == kStateWeak ? 128 : 0);
   }
   return out;
 }
@@ -105,18 +105,18 @@ std::vector<uint8_t> StatesToViewable(const std::vector<uint8_t>& states) {
 bool SaveStages(const std::string& dir, const std::string& stem, int width,
                 int height, const Stages& stages) {
   const std::string base = dir + "/" + stem;
-  bool ok = SaveGrayPng(base + "_1_gray.png", width, height,
-                        stages.gray.data());
-  ok = ok && SaveGrayPng(base + "_2_blur.png", width, height,
-                         stages.blurred.data());
+  bool ok =
+      SaveGrayPng(base + "_1_gray.png", width, height, stages.gray.data());
+  ok = ok &&
+       SaveGrayPng(base + "_2_blur.png", width, height, stages.blurred.data());
   ok = ok && SaveGrayPng(base + "_3_gradient.png", width, height,
                          ToViewable(stages.magnitude).data());
   ok = ok && SaveGrayPng(base + "_4_nms.png", width, height,
                          ToViewable(stages.suppressed).data());
   ok = ok && SaveGrayPng(base + "_5_threshold.png", width, height,
                          StatesToViewable(stages.states).data());
-  ok = ok && SaveGrayPng(base + "_6_edges.png", width, height,
-                         stages.edges.data());
+  ok = ok &&
+       SaveGrayPng(base + "_6_edges.png", width, height, stages.edges.data());
   return ok;
 }
 

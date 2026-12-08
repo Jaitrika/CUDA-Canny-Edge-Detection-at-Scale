@@ -54,3 +54,17 @@ the video. Entries are added as they happen; nothing here is hypothetical.
   `blockIdx.x * blockDim.x - radius` was computed in unsigned arithmetic
   (it only worked by wrap-around), so it is now cast to `int` first; the
   `extern __shared__` array moved from namespace scope into each kernel.
+
+## Phase 4: style
+
+### cpplint findings
+- **Problem:** the first `make lint` (cpplint 2.0.2) reported 14 errors: 13
+  `build/include_subdir` (project headers included as `"cli.h"` instead of
+  with their folder) and one `build/include_what_you_use` for `min` in a
+  kernel.
+- **Fix:** project headers are now included as `"src/cli.h"` etc. and the
+  Makefile uses `-I.` instead of `-Isrc`. The kernel uses the shared
+  `ClampInt` helper instead of `min`, which also avoids calling a host-only
+  `std::min` from device code. After `clang-format --style=Google` (23.1.5)
+  and these fixes, `make lint` reports 0 errors, and the CPU edge maps are
+  byte-identical to the ones from before the reformat.

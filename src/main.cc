@@ -15,12 +15,12 @@
 #include <thread>  // NOLINT(build/c++11)
 #include <vector>
 
-#include "canny.h"
-#include "canny_cpu.h"
-#include "cli.h"
-#include "image_io.h"
+#include "src/canny.h"
+#include "src/canny_cpu.h"
+#include "src/cli.h"
+#include "src/image_io.h"
 #ifndef NO_CUDA
-#include "canny_gpu.h"
+#include "src/canny_gpu.h"
 #endif
 
 namespace canny {
@@ -30,9 +30,9 @@ using Clock = std::chrono::steady_clock;
 
 // Results gathered for one input image.
 struct ImageResult {
-  std::vector<Timings> runs;    // One entry per timed repetition.
-  std::vector<uint8_t> edges;   // Edge map from the last repetition.
-  double mismatch_pct = -1.0;   // Set only with --verify.
+  std::vector<Timings> runs;   // One entry per timed repetition.
+  std::vector<uint8_t> edges;  // Edge map from the last repetition.
+  double mismatch_pct = -1.0;  // Set only with --verify.
 };
 
 // Median of the values >= 0, or -1 if there are none.
@@ -44,12 +44,12 @@ double Median(std::vector<double> values) {
   std::sort(values.begin(), values.end());
   const size_t mid = values.size() / 2;
   return values.size() % 2 == 1 ? values[mid]
-                                 : 0.5 * (values[mid - 1] + values[mid]);
+                                : 0.5 * (values[mid - 1] + values[mid]);
 }
 
 // Per-field median over all repetitions of one image.
 Timings MedianTimings(const std::vector<Timings>& runs) {
-  auto field = [&runs](double Timings::*member) {
+  auto field = [&runs](double Timings::* member) {
     std::vector<double> values;
     for (const Timings& t : runs) values.push_back(t.*member);
     return Median(values);
@@ -80,7 +80,8 @@ std::string CsvValue(double value) {
 bool OpenCsv(const std::string& path, const std::string& header,
              std::ofstream* out) {
   std::error_code ec;
-  const std::filesystem::path parent = std::filesystem::path(path).parent_path();
+  const std::filesystem::path parent =
+      std::filesystem::path(path).parent_path();
   if (!parent.empty()) std::filesystem::create_directories(parent, ec);
   bool is_new;
   {
@@ -97,8 +98,7 @@ bool OpenCsv(const std::string& path, const std::string& header,
 std::string ThroughputCsvPath(const std::string& csv) {
   const size_t dot = csv.rfind('.');
   const size_t slash = csv.rfind('/');
-  if (dot == std::string::npos ||
-      (slash != std::string::npos && dot < slash)) {
+  if (dot == std::string::npos || (slash != std::string::npos && dot < slash)) {
     return csv + "_throughput";
   }
   return csv.substr(0, dot) + "_throughput" + csv.substr(dot);
@@ -160,8 +160,8 @@ int Run(int argc, char** argv) {
       std::fprintf(stderr, "canny: error: %s\n", error.c_str());
       return 1;
     }
-    const size_t pixels = static_cast<size_t>(images[i].width) *
-                          images[i].height;
+    const size_t pixels =
+        static_cast<size_t>(images[i].width) * images[i].height;
     max_pixels = std::max(max_pixels, pixels);
     total_mpix += pixels / 1.0e6;
   }
@@ -171,8 +171,8 @@ int Run(int argc, char** argv) {
 #ifndef NO_CUDA
   if (gpu) device = GpuName();
 #endif
-  const std::string block = std::to_string(params.block_x) + "x" +
-                            std::to_string(params.block_y);
+  const std::string block =
+      std::to_string(params.block_x) + "x" + std::to_string(params.block_y);
   const std::string blur = BlurLabel(opt.backend, params.blur);
   std::printf("Device: %s\n", device.c_str());
   std::printf(
@@ -200,8 +200,9 @@ int Run(int argc, char** argv) {
 #endif
 
   // Runs one image on worker `w`.
-  auto process = [&]([[maybe_unused]] int w, const Image& image, std::vector<uint8_t>* edges,
-                     Timings* timings, Stages* stages) {
+  auto process = [&]([[maybe_unused]] int w, const Image& image,
+                     std::vector<uint8_t>* edges, Timings* timings,
+                     Stages* stages) {
 #ifndef NO_CUDA
     if (gpu) {
       workers[w]->Process(image, params, stage_timing, edges, timings, stages);
@@ -279,13 +280,12 @@ int Run(int argc, char** argv) {
     std::printf("\n");
     if (csv.is_open()) {
       csv << image.name << "," << image.width << "," << image.height << ","
-          << (gpu ? "gpu" : "cpu") << "," << blur << "," << num_workers
-          << "," << block << "," << CsvValue(m.gray_ms) << ","
-          << CsvValue(m.blur_ms) << "," << CsvValue(m.sobel_ms) << ","
-          << CsvValue(m.nms_ms) << "," << CsvValue(m.hysteresis_ms) << ","
-          << CsvValue(m.transfer_ms) << "," << CsvValue(m.total_ms) << ","
-          << m.hysteresis_iters << "," << CsvValue(results[i].mismatch_pct)
-          << "\n";
+          << (gpu ? "gpu" : "cpu") << "," << blur << "," << num_workers << ","
+          << block << "," << CsvValue(m.gray_ms) << "," << CsvValue(m.blur_ms)
+          << "," << CsvValue(m.sobel_ms) << "," << CsvValue(m.nms_ms) << ","
+          << CsvValue(m.hysteresis_ms) << "," << CsvValue(m.transfer_ms) << ","
+          << CsvValue(m.total_ms) << "," << m.hysteresis_iters << ","
+          << CsvValue(results[i].mismatch_pct) << "\n";
     }
   }
 
@@ -298,14 +298,12 @@ int Run(int argc, char** argv) {
       images.size(), opt.repeat, processed_mpix, wall_ms, mpix_per_s,
       sum_median_ms);
   if (opt.verify && gpu) {
-    std::printf("Verify: max mismatch vs CPU %.4f%% of pixels\n",
-                max_mismatch);
+    std::printf("Verify: max mismatch vs CPU %.4f%% of pixels\n", max_mismatch);
   }
   if (!opt.csv.empty()) {
     std::ofstream tcsv;
     const std::string path = ThroughputCsvPath(opt.csv);
-    if (!OpenCsv(path, "streams,images,megapixels,wall_ms,mpix_per_s",
-                 &tcsv)) {
+    if (!OpenCsv(path, "streams,images,megapixels,wall_ms,mpix_per_s", &tcsv)) {
       std::fprintf(stderr, "canny: error: cannot write %s\n", path.c_str());
       return 1;
     }

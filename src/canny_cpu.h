@@ -9,7 +9,7 @@
 #include <cstdint>
 #include <vector>
 
-#include "canny.h"
+#include "src/canny.h"
 
 namespace canny {
 
@@ -19,8 +19,7 @@ namespace canny {
 // params.blur is kNaive and two 1D passes otherwise, which matches the
 // arithmetic of the GPU variants exactly.
 void RunCannyCpu(const Image& image, const Params& params,
-                 std::vector<uint8_t>* edges, Timings* timings,
-                 Stages* stages);
+                 std::vector<uint8_t>* edges, Timings* timings, Stages* stages);
 
 }  // namespace canny
 

@@ -45,10 +45,10 @@ enum class BlurMode { kNaive, kSeparable, kShared };
 
 // An 8-bit RGB image held in host memory.
 struct Image {
-  std::string name;              // File name without the folder.
+  std::string name;  // File name without the folder.
   int width = 0;
   int height = 0;
-  std::vector<uint8_t> pixels;   // width * height * 3 bytes, row major.
+  std::vector<uint8_t> pixels;  // width * height * 3 bytes, row major.
 };
 
 // Algorithm and launch parameters for one run.

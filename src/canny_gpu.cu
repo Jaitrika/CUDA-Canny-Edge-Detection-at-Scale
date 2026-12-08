@@ -4,8 +4,6 @@
 // Every stage is one kernel with one thread per pixel. The per-pixel math
 // comes from canny.h, so it is identical to the CPU version.
 
-#include "canny_gpu.h"
-
 #include <chrono>  // NOLINT(build/c++11)
 #include <cstdio>
 #include <cstdlib>
@@ -13,15 +11,17 @@
 #include <string>
 #include <vector>
 
+#include "src/canny_gpu.h"
+
 // Checks the result of a CUDA call and exits with file, line and message.
-#define CUDA_CHECK(call)                                                   \
-  do {                                                                     \
-    const cudaError_t cuda_check_error = (call);                           \
-    if (cuda_check_error != cudaSuccess) {                                 \
+#define CUDA_CHECK(call)                                                    \
+  do {                                                                      \
+    const cudaError_t cuda_check_error = (call);                            \
+    if (cuda_check_error != cudaSuccess) {                                  \
       std::fprintf(stderr, "CUDA error at %s:%d: %s\n", __FILE__, __LINE__, \
-                   cudaGetErrorString(cuda_check_error));                  \
-      std::exit(EXIT_FAILURE);                                             \
-    }                                                                      \
+                   cudaGetErrorString(cuda_check_error));                   \
+      std::exit(EXIT_FAILURE);                                              \
+    }                                                                       \
   } while (0)
 
 namespace canny {
@@ -102,7 +102,7 @@ __global__ void BlurRowsSharedKernel(const uint8_t* in, float* out, int width,
   const int y = blockIdx.y * blockDim.y + threadIdx.y;
   // Threads below the image still load a (clamped) row so that every thread
   // reaches __syncthreads(); they just do not write a result.
-  const int sy = min(y, height - 1);
+  const int sy = ClampInt(y, 0, height - 1);
   // Image x of row[0]; negative for the first block (clamped below).
   const int x0 = static_cast<int>(blockIdx.x * blockDim.x) - radius;
   for (int i = threadIdx.x; i < tile_w; i += blockDim.x) {
@@ -128,7 +128,8 @@ __global__ void BlurColsSharedKernel(const float* in, uint8_t* out, int width,
   const int tile_h = blockDim.y + 2 * radius;
   const int x = blockIdx.x * blockDim.x + threadIdx.x;
   const int y = blockIdx.y * blockDim.y + threadIdx.y;
-  const int sx = min(x, width - 1);  // Clamped, see BlurRowsSharedKernel.
+  const int sx =
+      ClampInt(x, 0, width - 1);  // Clamped, see BlurRowsSharedKernel.
   // Image y of tile row 0; negative for the first block (clamped below).
   const int y0 = static_cast<int>(blockIdx.y * blockDim.y) - radius;
   for (int j = threadIdx.y; j < tile_h; j += blockDim.y) {
@@ -192,8 +193,8 @@ __global__ void HysteresisKernel(uint8_t* states, int width, int height,
 }
 
 // Stage 6, last step: strong pixels become 255, everything else 0.
-__global__ void FinalizeKernel(const uint8_t* states, uint8_t* edges,
-                               int width, int height) {
+__global__ void FinalizeKernel(const uint8_t* states, uint8_t* edges, int width,
+                               int height) {
   const int x = blockIdx.x * blockDim.x + threadIdx.x;
   const int y = blockIdx.y * blockDim.y + threadIdx.y;
   if (x >= width || y >= height) return;
@@ -363,8 +364,7 @@ void GpuWorker::Process(const Image& image, const Params& params,
   CUDA_CHECK(cudaGetLastError());
   mark(5);
   ThresholdKernel<<<grid, block, 0, stream_>>>(suppressed_, states_, width,
-                                               height, params.low,
-                                               params.high);
+                                               height, params.low, params.high);
   CUDA_CHECK(cudaGetLastError());
   if (stages != nullptr) {
     stages->states.resize(pixels);
@@ -417,8 +417,8 @@ void GpuWorker::Process(const Image& image, const Params& params,
     stages->blurred.resize(pixels);
     stages->magnitude.resize(pixels);
     stages->suppressed.resize(pixels);
-    CUDA_CHECK(cudaMemcpy(stages->gray.data(), gray_, pixels,
-                          cudaMemcpyDeviceToHost));
+    CUDA_CHECK(
+        cudaMemcpy(stages->gray.data(), gray_, pixels, cudaMemcpyDeviceToHost));
     CUDA_CHECK(cudaMemcpy(stages->blurred.data(), blurred_, pixels,
                           cudaMemcpyDeviceToHost));
     CUDA_CHECK(cudaMemcpy(stages->magnitude.data(), magnitude_,

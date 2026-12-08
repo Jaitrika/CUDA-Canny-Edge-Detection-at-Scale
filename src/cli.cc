@@ -1,6 +1,6 @@
 // Copyright 2026 Jaitrika
 
-#include "cli.h"
+#include "src/cli.h"
 
 #include <cerrno>
 #include <cmath>
@@ -68,8 +68,7 @@ std::string Usage() {
          "  --help                Show this text\n";
 }
 
-bool ParseOptions(int argc, char** argv, Options* options,
-                  std::string* error) {
+bool ParseOptions(int argc, char** argv, Options* options, std::string* error) {
   for (int i = 1; i < argc; ++i) {
     const std::string flag = argv[i];
     // Flags without a value.
