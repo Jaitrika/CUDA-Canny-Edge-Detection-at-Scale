@@ -92,7 +92,9 @@ bash run.sh                            # every experiment, charts and the proof 
 ```
 
 On Google Colab, open [`notebooks/colab_run.ipynb`](notebooks/colab_run.ipynb)
-with a T4 runtime and run all cells.
+with a T4 runtime and run all cells. The notebook in this repository is saved
+with the outputs of the measured run (the same run as `results/`), including
+a run over all 103 images with `--streams 4 --verify`.
 
 ## Command line
 

@@ -1,20 +1,21 @@
 # Video script (about 7 to 8 minutes)
 
-Every number below comes from the Colab T4 run in `results/` (see the README
-Results section). The only placeholder left is your name in section 1.
+Every number below comes from the Colab T4 run: `results/` (see the README
+Results section) and the saved outputs in `notebooks/colab_run.ipynb`. The only placeholder left is your name in section 1.
 Explain the code in your own words; the "Say" text is a guide, not a script
 to read word for word.
 
 ## Before recording
 
-- **Colab, set up the demo first (not on camera).** Open
-  `notebooks/colab_run.ipynb`, choose a T4 runtime and run only the cells
-  under "Live demo": the setup cell clones the repository, builds with
-  `make all`, fetches the data and copies six images into `demo_in/`. Then
-  run the demo cell once to check it works and to warm up the session. You do
-  **not** need to rerun `run.sh`.
+- **No Colab setup needed.** The demo shows the saved outputs of the real
+  run in `notebooks/colab_run.ipynb` (the same Tesla T4 run as `results/`,
+  recorded 2026-12-08 20:01 UTC). Open it in Colab (File > Open notebook >
+  GitHub) or on GitHub and **do not run any cells**: running them would
+  replace the saved outputs. Scroll to the demo cell once before recording so
+  you know where the lines below are.
 - Open tabs: GitHub README, `src/canny_gpu.cu`, `src/main.cc`,
-  `docs/NOTES.md`, the Colab notebook, and the GitHub folders
+  `docs/NOTES.md`, the notebook (with its saved outputs), and the GitHub
+  folders
   `results/stages`, `results/images` and `results/charts`.
 - Zoom the browser to about 125%.
 - Mac: press Cmd+Shift+5, choose Record Entire Screen, set your microphone
@@ -92,28 +93,38 @@ host thread, and with one thread for all streams that wait would stall every
 stream. Copies use pinned memory and cudaMemcpyAsync, so one worker's copies
 can overlap another worker's kernels."
 
-## 6. Live demo (4:40 to 5:50)
+## 6. Demo: the saved Colab run (4:40 to 5:50)
 
-**Show:** Colab. Run these two cells live (the setup cell already ran before
-recording):
+**Show:** `notebooks/colab_run.ipynb` with its saved outputs, top to bottom.
+Do not run the cells.
 
-```
-!nvidia-smi
-!cd canny && ./bin/canny --input demo_in --output demo_out --streams 4 --verify
-```
+1. The `!nvidia-smi` output: point at **Tesla T4** and 15360 MiB.
+2. The `bash run.sh` cell: scroll briefly through the output (build, data,
+   experiments) to the last lines,
+   `proof_of_execution.zip: 7 MB` and `== Done`.
+3. The demo cell, which ran
+   `./bin/canny --input data --output demo_out --streams 4 --verify`.
+   Point at:
+   - `Device: Tesla T4 (compute 7.5, 14912 MiB)` and the `Params:` line
+     (`streams=4`),
+   - `Input: data (103 images, 341.61 megapixels)`,
+   - one line per image, e.g.
+     `[77/103] sipi_4.2.07.png 512x512 total=3.281 ms iters=49 mismatch=0.0000%`,
+   - `Summary: 103 images x 5 repeats = 1708.03 megapixels in 12094.5 ms wall (141.2 megapixels/s)`,
+   - `Verify: max mismatch vs CPU 0.0000% of pixels`.
+4. The last cell's image: the peppers input next to its edge map.
 
-`demo_in/` holds six images: three SIPI images (512x512, 512x512,
-1024x1024) and one mosaic each at 1080p, 4K and 8K.
-
-**Say:** "I'm on a Colab Tesla T4. I pass a whole folder of six images, from
-512 pixels up to 8K, ask for four streams, and turn on verification. You can
-see one run processing every image, with its size, its time and the number of
-hysteresis passes. Verification runs the CPU version too and counts the
-pixels that differ, here [read the number off the screen]. In my full
-benchmark over 103 images, every image matched the CPU at 0.0000%."
-
-**Show:** Run the last notebook cell to display the peppers input next to its
-edge map.
+**Say:** "This is the saved output of my run on a Colab Tesla T4. The first
+cell ran my run.sh script, which built the code, downloaded the data and ran
+every experiment. Here I run the tool once over the whole folder: 103 images
+from 256 pixels up to 8K, with four streams and verification turned on. You
+can see one line per image with its size, its time and the number of
+hysteresis passes. With four streams, the per-image times are wall clock and
+include waiting for the other three workers, so they look longer than the
+single-stream numbers I'll show next; what matters here is the total: 1,708
+megapixels in about 12 seconds, 141 megapixels per second. Verification ran
+the CPU version on every image, and every one matched at 0.0000 percent.
+Here is one input next to its edges."
 
 ## 7. Results (5:50 to 6:50)
 
